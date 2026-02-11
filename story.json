@@ -1,0 +1,154 @@
+{
+  "meta": {
+    "title": "Prototype — Ariane 2066",
+    "version": "1.0.0",
+    "lang": "fr",
+    "startNode": "N0",
+    "ui": {
+      "theme": "black_dotted",
+      "endBehavior": "silent_return_to_start"
+    },
+    "audio": {
+      "defaultMode": "headphones",
+      "speakerModeAvailable": false
+    }
+  },
+  "nodes": [
+    {
+      "id": "N0",
+      "label": "Paris, niveau ouvert",
+      "audio": "audio/N0.mp3",
+      "ambient": "audio/amb_paris_soft.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B1", "label": "MON CORPS" },
+        "right": { "target": "B2", "label": "LA VILLE" },
+        "left": { "target": "B3", "label": "COMMENT J'APPRENDS" }
+      }
+    },
+    {
+      "id": "B1",
+      "label": "Carte vivante",
+      "audio": "audio/B1.mp3",
+      "ambient": "audio/amb_parc_susp.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B11", "label": "CHOISIR COMMENT JOUER" }
+      }
+    },
+    {
+      "id": "B11",
+      "label": "Choisir comment jouer",
+      "audio": "audio/B11.mp3",
+      "ambient": "audio/amb_parc_susp.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B111", "label": "CARTE DETAILLEE" },
+        "back": { "target": "B11_FIN", "label": "MODE BROUILLARD" }
+      }
+    },
+    {
+      "id": "B111",
+      "label": "Voir les reliefs",
+      "audio": "audio/B111.mp3",
+      "ambient": "audio/amb_paris_soft.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B111_FIN", "label": "FIN" }
+      }
+    },
+    {
+      "id": "B111_FIN",
+      "label": "Jouer avec ce que je sais",
+      "audio": "audio/B111_FIN.mp3",
+      "ambient": "audio/amb_paris_soft.mp3",
+      "interruptible": false,
+      "choices": {}
+    },
+    {
+      "id": "B11_FIN",
+      "label": "Avancer sans tout voir",
+      "audio": "audio/B11_FIN.mp3",
+      "ambient": "audio/amb_paris_soft.mp3",
+      "interruptible": false,
+      "choices": {}
+    },
+    {
+      "id": "B2",
+      "label": "Detours autorises",
+      "audio": "audio/B2.mp3",
+      "ambient": "audio/amb_paris_move.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B2_FIN", "label": "FIN" }
+      }
+    },
+    {
+      "id": "B2_FIN",
+      "label": "Ville apprivoisee",
+      "audio": "audio/B2_FIN.mp3",
+      "ambient": "audio/amb_paris_soft.mp3",
+      "interruptible": false,
+      "choices": {}
+    },
+    {
+      "id": "B3",
+      "label": "Apprendre en jouant serieux",
+      "audio": "audio/B3.mp3",
+      "ambient": "audio/amb_ecole_atelier.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B31", "label": "CONTINUER" }
+      }
+    },
+    {
+      "id": "B31",
+      "label": "Choisir comment continuer",
+      "audio": "audio/B31.mp3",
+      "ambient": "audio/amb_ecole_atelier.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B312", "label": "A DEUX" },
+        "right": { "target": "B31_FIN", "label": "SANS IA" },
+        "back": { "target": "B311", "label": "PAUSE" }
+      }
+    },
+    {
+      "id": "B312",
+      "label": "Le duel qui n'en est pas un",
+      "audio": "audio/B312.mp3",
+      "ambient": "audio/amb_table_jeu.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B312_FIN", "label": "FIN" }
+      }
+    },
+    {
+      "id": "B312_FIN",
+      "label": "Penser ensemble",
+      "audio": "audio/B312_FIN.mp3",
+      "ambient": "audio/amb_paris_soft.mp3",
+      "interruptible": false,
+      "choices": {}
+    },
+    {
+      "id": "B31_FIN",
+      "label": "Apprendre a plusieurs",
+      "audio": "audio/B31_FIN.mp3",
+      "ambient": "audio/amb_humains_feutre.mp3",
+      "interruptible": false,
+      "choices": {}
+    },
+    {
+      "id": "B311",
+      "label": "Revenir avec ce qu'on a compris",
+      "audio": "audio/B311.mp3",
+      "ambient": "audio/amb_marche_dehors.mp3",
+      "interruptible": true,
+      "choices": {
+        "front": { "target": "B31", "label": "REVENIR" },
+        "back": { "target": "N0", "label": "RETOUR" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Aventure audio</title>
+
+  <!-- Mode "web app" (utile surtout si ajouté à l’écran d’accueil) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <!-- Évite le 404 favicon.ico si tu mets un vrai fichier (sinon laisse, c'est non bloquant) -->
+  <!-- Mets un fichier existant à cet emplacement ou commente cette ligne -->
+  <!-- <link rel="icon" href="favicon.ico"> -->
+
+  <style>
+    :root{
+      --bg:#000; --fg:#fff;
+      --ring:rgba(255,255,255,0.60);
+      --ringInactive:rgba(255,255,255,0.18);
+      --danger:rgba(255,80,80,0.85);
+
+      --btnSize:72px; --smallBtnSize:54px; --gap:14px;
+      --hoverBrightness:1.35; --activeScale:1.06;
+
+      --labelFont:11px; --labelOpacity:0.72; --labelOffset:18px;
+
+      --progressWidth: min(420px, 96vw);
+    }
+
+    html,body{
+      height:100%; margin:0; background:var(--bg); color:var(--fg);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+      overflow:hidden; -webkit-tap-highlight-color:transparent; user-select:none;
+    }
+
+    .stage{
+      position:relative; height:100%; width:100%;
+      display:flex; align-items:flex-end; justify-content:center;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+
+    .overlay{
+      position:absolute; inset:0; background:rgba(0,0,0,0.92);
+      display:flex; align-items:center; justify-content:center;
+      z-index:10; cursor:pointer;
+    }
+    .overlay .hint{ text-align:center; line-height:1.4; color:rgba(255,255,255,0.85); padding:24px; max-width:560px; }
+    .overlay .hint .title{ font-size:18px; margin-bottom:8px; letter-spacing:0.5px; }
+    .overlay .hint .sub{ font-size:13px; color:rgba(255,255,255,0.60); }
+
+    .controlsWrap{
+      width:var(--progressWidth);
+      margin-bottom:max(22px, env(safe-area-inset-bottom));
+      display:grid; grid-template-columns:1fr; gap:12px;
+      align-items:center; justify-items:center;
+    }
+
+    .topRow{
+      width:100%;
+      display:flex; justify-content:space-between; align-items:center;
+      gap:12px; padding:0 8px; opacity:0.95;
+    }
+
+    .sysBtn{ display:flex; gap:10px; align-items:center; }
+
+    .tinyStatus{
+      font-size:12px; color:rgba(255,255,255,0.50);
+      letter-spacing:0.3px; min-height:16px;
+    }
+
+    /* Barre de progression */
+    .progressWrap{
+      width:100%;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding: 0 8px;
+      opacity: 0.92;
+    }
+    .timeTxt{
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.2px;
+      min-width: 92px;
+      text-align: right;
+    }
+    input[type="range"].progress{
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      background: rgba(255,255,255,0.20);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].progress::-webkit-slider-thumb{
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.85);
+      border: 1px solid rgba(0,0,0,0.25);
+      margin-top: -4.5px; /* centre le thumb */
+    }
+    input[type="range"].progress::-moz-range-thumb{
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.85);
+      border: 1px solid rgba(0,0,0,0.25);
+    }
+    input[type="range"].progress::-moz-range-track{
+      height: 3px;
+      background: rgba(255,255,255,0.20);
+      border-radius: 999px;
+    }
+
+    .dpad{
+      display:grid;
+      grid-template-columns:var(--btnSize) var(--btnSize) var(--btnSize);
+      grid-template-rows:var(--btnSize) var(--btnSize) var(--btnSize);
+      gap:var(--gap);
+      align-items:center; justify-items:center;
+      margin-top: 4px;
+    }
+
+    .circleBtn{
+      width:var(--btnSize); height:var(--btnSize);
+      border-radius:999px;
+      border:2px dashed var(--ring);
+      display:grid; place-items:center;
+      color:rgba(255,255,255,0.72);
+      font-size:22px; font-weight:700;
+      background:rgba(255,255,255,0.02);
+      cursor:pointer;
+      transition: transform 120ms ease, opacity 120ms ease, border-color 120ms ease, filter 120ms ease;
+      touch-action:manipulation; outline:none;
+      position:relative;
+    }
+    .circleBtn:hover{ filter:brightness(var(--hoverBrightness)); }
+    .circleBtn:active{ transform:scale(var(--activeScale)); }
+
+    .circleBtn.small{
+      width:var(--smallBtnSize); height:var(--smallBtnSize);
+      font-size:18px; border-width:2px;
+    }
+    .circleBtn.danger{ border-color:var(--danger); color:var(--danger); }
+
+    .circleBtn.inactive{
+      opacity:0.5;
+      border-color:var(--ringInactive);
+      color:rgba(255,255,255,0.30);
+      cursor:not-allowed;
+      filter:none !important;
+      transform:none !important;
+    }
+
+    .hidden{ display:none !important; }
+
+    .circleBtn .label{
+      position:absolute;
+      bottom:calc(-1 * var(--labelOffset));
+      left:50%;
+      transform:translateX(-50%);
+      font-size:var(--labelFont);
+      letter-spacing:0.10em;
+      opacity:var(--labelOpacity);
+      color:rgba(255,255,255,0.82);
+      pointer-events:none;
+      white-space:nowrap;
+      text-transform:uppercase;
+    }
+    .circleBtn.inactive .label{ opacity:0; }
+
+    .up{grid-column:2;grid-row:1;}
+    .left{grid-column:1;grid-row:2;}
+    .mid{grid-column:2;grid-row:2;}
+    .right{grid-column:3;grid-row:2;}
+    .down{grid-column:2;grid-row:3;}
+
+    @keyframes shake{
+      0%{transform:translateX(0);}
+      25%{transform:translateX(-3px);}
+      50%{transform:translateX(3px);}
+      75%{transform:translateX(-2px);}
+      100%{transform:translateX(0);}
+    }
+    .shake{ animation:shake 180ms ease; }
+
+    @media (max-width:360px){
+      :root{ --btnSize:64px; --smallBtnSize:48px; --gap:12px; --labelOffset:16px; }
+      .timeTxt{ min-width: 84px; }
+    }
+    @media (orientation:landscape) and (max-height:430px){
+      .controlsWrap{ margin-bottom:10px; }
+      :root{ --labelOffset:14px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="stage" id="stage">
+    <!-- PATCH accessibilité : overlay activable au clavier / lecteurs d’écran -->
+    <div class="overlay" id="overlay" role="button" tabindex="0" aria-label="Démarrer l’aventure">
+      <div class="hint">
+        <div class="title">Toucher pour démarrer</div>
+        <div class="sub">X début • Pause (||) • Choisis une direction</div>
+      </div>
+    </div>
+
+    <div class="controlsWrap">
+      <div class="topRow">
+        <div class="sysBtn">
+          <button class="circleBtn small hidden" id="btnBack" title="Retour (un cran)" aria-label="Retour (un cran)">←</button>
+          <button class="circleBtn small danger" id="btnRestart" title="Retour au début" aria-label="Retour au début">X</button>
+          <button class="circleBtn small" id="btnPause" title="Pause / Reprendre" aria-label="Pause / Reprendre">||</button>
+        </div>
+
+        <!-- PATCH accessibilité : annonces de statut -->
+        <div class="tinyStatus" id="status" role="status" aria-live="polite"></div>
+      </div>
+
+      <!-- Barre de progression -->
+      <div class="progressWrap" aria-label="Progression">
+        <input class="progress" id="progress" type="range" min="0" max="1000" value="0" aria-label="Progression de l’audio" />
+        <div class="timeTxt" id="timeTxt">0:00 / 0:00</div>
+      </div>
+
+      <div class="dpad" aria-label="Contrôles directionnels">
+        <button class="circleBtn up" id="btnUp" title="Devant" aria-label="Devant">
+          ▲<span class="label" aria-hidden="true"></span>
+        </button>
+
+        <button class="circleBtn left" id="btnLeft" title="Gauche" aria-label="Gauche">
+          ◀<span class="label" aria-hidden="true"></span>
+        </button>
+
+        <div class="circleBtn mid inactive" id="btnMid" aria-hidden="true">•</div>
+
+        <button class="circleBtn right" id="btnRight" title="Droite" aria-label="Droite">
+          ▶<span class="label" aria-hidden="true"></span>
+        </button>
+
+        <button class="circleBtn down" id="btnDown" title="Derrière" aria-label="Derrière">
+          ▼<span class="label" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+
+    <audio id="player" preload="auto"></audio>
+    <audio id="ambientPlayer" preload="auto" loop></audio>
+  </div>
+
+  <script>
+    (function(){
+      const $ = (id) => document.getElementById(id);
+
+      const overlay = $("overlay");
+      const statusEl = $("status");
+
+      const btnBack = $("btnBack");
+      const btnRestart = $("btnRestart");
+      const btnPause = $("btnPause");
+
+      const btnUp = $("btnUp");
+      const btnRight = $("btnRight");
+      const btnDown = $("btnDown");
+      const btnLeft = $("btnLeft");
+
+      const progress = $("progress");
+      const timeTxt = $("timeTxt");
+
+      const player = $("player");
+      const ambientPlayer = $("ambientPlayer");
+
+      let story = null;
+      let nodes = new Map();
+      let currentNodeId = null;
+
+      let isStarted = false;
+      let inputLocked = false;
+
+      let allowChoiceDuringPlayback = false;
+      let choiceTimer = null;
+
+      let historyStack = [];
+
+      let isScrubbing = false;
+
+      async function loadStory(){
+        const res = await fetch("story.json", { cache:"no-store" });
+        if(!res.ok) throw new Error("Impossible de charger story.json");
+        story = await res.json();
+        if(!story?.meta?.startNode) throw new Error("meta.startNode manquant");
+        if(!Array.isArray(story?.nodes)) throw new Error("nodes[] manquant");
+        nodes = new Map(story.nodes.map(n => [n.id, n]));
+        if(!nodes.has(story.meta.startNode)) throw new Error("startNode inexistant");
+      }
+
+      function getStartNodeId(){
+        return story?.meta?.startNode || null;
+      }
+
+      function getChoice(node, dir){
+        const raw = node?.choices?.[dir];
+        if(!raw) return null;
+        if(typeof raw === "string") return { target: raw, label: null };
+        if(typeof raw === "object" && raw.target) return { target: raw.target, label: raw.label || null };
+        return null;
+      }
+
+      function isInterruptible(node){ return !!node?.interruptible; }
+
+      function isEndNode(node){
+        const c = node?.choices || {};
+        return !c.front && !c.right && !c.back && !c.left;
+      }
+
+      function setStatus(msg){ statusEl.textContent = msg || ""; }
+
+      function lockInputs(ms=450){
+        inputLocked = true;
+        window.setTimeout(()=>{ inputLocked=false; }, ms);
+      }
+
+      function shake(el){
+        el.classList.remove("shake");
+        void el.offsetWidth;
+        el.classList.add("shake");
+      }
+
+      function setBtnActive(btn, active){
+        if(active) btn.classList.remove("inactive");
+        else btn.classList.add("inactive");
+      }
+
+      function setBtnLabel(btn, text){
+        const el = btn.querySelector(".label");
+        if(el) el.textContent = text || "";
+      }
+
+      function hideBackButton(){ btnBack.classList.add("hidden"); }
+      function showBackButton(){ btnBack.classList.remove("hidden"); }
+
+      // PATCH accessibilité : aria-label dynamique + focus clavier
+      function setBtnAria(btn, active, choiceLabel, fallback){
+        const name = (active && choiceLabel) ? choiceLabel : fallback;
+        btn.setAttribute("aria-label", name);
+
+        if(active){
+          btn.removeAttribute("aria-disabled");
+          btn.tabIndex = 0;
+        } else {
+          btn.setAttribute("aria-disabled","true");
+          btn.tabIndex = -1;
+        }
+      }
+
+      // PATCH tooltip : title dynamique (survol) basé sur le label JSON si dispo
+      function setBtnTitle(btn, active, choiceLabel, fallback){
+        const t = (active && choiceLabel) ? choiceLabel : fallback;
+        btn.setAttribute("title", t);
+      }
+
+      function stopMainAudio(){
+        try{ player.pause(); player.currentTime = 0; } catch {}
+      }
+
+      function stopAmbient(){
+        try{
+          ambientPlayer.pause();
+          ambientPlayer.currentTime = 0;
+          ambientPlayer.removeAttribute("src");
+        } catch {}
+      }
+
+      async function startAmbientForNode(node){
+        if(!node?.ambient) return;
+
+        const wanted = node.ambient;
+
+        // Si déjà en train de jouer la même ambiance, ne rien faire
+        if(ambientPlayer.src && ambientPlayer.src.endsWith(wanted) && !ambientPlayer.paused) return;
+
+        try{
+          ambientPlayer.src = wanted;
+          ambientPlayer.load();
+          ambientPlayer.volume = (node.ambientVolume != null) ? Number(node.ambientVolume) : 0.55;
+          await ambientPlayer.play();
+        } catch (e){
+          console.warn("ambient play blocked or failed:", e);
+        }
+      }
+
+      function allowChoiceNowAfterAudio(){
+        return player.paused && player.currentTime > 0 && player.currentTime >= (player.duration || 0);
+      }
+
+      function allowChoiceNow(node){
+        if(!node) return false;
+        if(node.minTimeBeforeChoiceMs != null) return allowChoiceDuringPlayback;
+        return allowChoiceNowAfterAudio();
+      }
+
+      function canChooseNow(node){
+        return isInterruptible(node) || allowChoiceNow(node);
+      }
+
+      function scheduleMinChoiceTime(node){
+        if(choiceTimer){ clearTimeout(choiceTimer); choiceTimer=null; }
+        allowChoiceDuringPlayback = false;
+
+        if(node?.minTimeBeforeChoiceMs != null){
+          choiceTimer = setTimeout(()=>{
+            allowChoiceDuringPlayback = true;
+            refreshChoiceButtons();
+            setStatus("");
+          }, Math.max(0, Number(node.minTimeBeforeChoiceMs)));
+        }
+      }
+
+      function refreshBackButton(){
+        const startId = getStartNodeId();
+        const onStart = (currentNodeId && startId && currentNodeId === startId);
+
+        if(onStart || historyStack.length === 0){
+          hideBackButton();
+        } else {
+          showBackButton();
+          setBtnActive(btnBack, true);
+          // accessibilité : rendre le bouton Back focusable quand visible
+          btnBack.tabIndex = 0;
+          btnBack.removeAttribute("aria-disabled");
+        }
+      }
+
+      function refreshChoiceButtons(){
+        const node = nodes.get(currentNodeId);
+        const ok = canChooseNow(node);
+
+        const cUp = getChoice(node,"front");
+        const cRight = getChoice(node,"right");
+        const cDown = getChoice(node,"back");
+        const cLeft = getChoice(node,"left");
+
+        const aUp = !!cUp && ok;
+        const aRight = !!cRight && ok;
+        const aDown = !!cDown && ok;
+        const aLeft = !!cLeft && ok;
+
+        setBtnActive(btnUp, aUp);
+        setBtnActive(btnRight, aRight);
+        setBtnActive(btnDown, aDown);
+        setBtnActive(btnLeft, aLeft);
+
+        setBtnLabel(btnUp, aUp && cUp?.label ? cUp.label : "");
+        setBtnLabel(btnRight, aRight && cRight?.label ? cRight.label : "");
+        setBtnLabel(btnDown, aDown && cDown?.label ? cDown.label : "");
+        setBtnLabel(btnLeft, aLeft && cLeft?.label ? cLeft.label : "");
+
+        // PATCH accessibilité : noms lisibles par lecteurs d’écran
+        setBtnAria(btnUp, aUp, cUp?.label, "Devant");
+        setBtnAria(btnRight, aRight, cRight?.label, "Droite");
+        setBtnAria(btnDown, aDown, cDown?.label, "Derrière");
+        setBtnAria(btnLeft, aLeft, cLeft?.label, "Gauche");
+
+        // PATCH tooltip : remplace title="Devant" par le label JSON quand il existe
+        setBtnTitle(btnUp, aUp, cUp?.label, "Devant");
+        setBtnTitle(btnRight, aRight, cRight?.label, "Droite");
+        setBtnTitle(btnDown, aDown, cDown?.label, "Derrière");
+        setBtnTitle(btnLeft, aLeft, cLeft?.label, "Gauche");
+
+        refreshBackButton();
+      }
+
+      function clearHistoryIfOnStart(nodeId){
+        const startId = getStartNodeId();
+        if(startId && nodeId === startId){
+          historyStack = [];
+        }
+      }
+
+      function fmtTime(sec){
+        if(!isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${String(s).padStart(2,"0")}`;
+      }
+
+      function updateProgressUI(){
+        const dur = player.duration;
+        const cur = player.currentTime;
+
+        const safeDur = (isFinite(dur) && dur > 0) ? dur : 0;
+        const safeCur = (isFinite(cur) && cur >= 0) ? cur : 0;
+
+        if(!isScrubbing){
+          const ratio = safeDur ? (safeCur / safeDur) : 0;
+          progress.value = String(Math.round(ratio * 1000));
+        }
+        timeTxt.textContent = `${fmtTime(safeCur)} / ${fmtTime(safeDur)}`;
+      }
+
+      async function goToNode(nodeId, opts = {}){
+        const node = nodes.get(nodeId);
+        if(!node) return;
+
+        clearHistoryIfOnStart(nodeId);
+
+        if(!opts.fromBack && currentNodeId){
+          const startId = getStartNodeId();
+          if(!(startId && nodeId === startId)){
+            historyStack.push(currentNodeId);
+          }
+        }
+
+        currentNodeId = nodeId;
+        setStatus("");
+        btnPause.textContent = "||";
+        btnPause.setAttribute("aria-label", "Pause / Reprendre");
+
+        // stop ambiance quand on change de nœud
+        stopAmbient();
+
+        // reset progress UI
+        progress.value = "0";
+        timeTxt.textContent = "0:00 / 0:00";
+
+        scheduleMinChoiceTime(node);
+        refreshChoiceButtons();
+
+        player.src = node.audio;
+        player.load();
+
+        try{
+          await player.play();
+        } catch {
+          overlay.style.display = "flex";
+          isStarted = false;
+        }
+      }
+
+      function endToStartSilently(){
+        stopMainAudio();
+        stopAmbient();
+        currentNodeId = null;
+        historyStack = [];
+        setStatus("");
+        btnPause.textContent = "||";
+        btnPause.setAttribute("aria-label", "Pause / Reprendre");
+        overlay.style.display = "flex";
+        isStarted = false;
+
+        setBtnLabel(btnUp,""); setBtnLabel(btnRight,""); setBtnLabel(btnDown,""); setBtnLabel(btnLeft,"");
+        hideBackButton();
+
+        // reset aria labels to defaults
+        setBtnAria(btnUp, false, null, "Devant");
+        setBtnAria(btnRight, false, null, "Droite");
+        setBtnAria(btnDown, false, null, "Derrière");
+        setBtnAria(btnLeft, false, null, "Gauche");
+
+        // reset tooltips to defaults
+        setBtnTitle(btnUp, false, null, "Devant");
+        setBtnTitle(btnRight, false, null, "Droite");
+        setBtnTitle(btnDown, false, null, "Derrière");
+        setBtnTitle(btnLeft, false, null, "Gauche");
+
+        progress.value = "0";
+        timeTxt.textContent = "0:00 / 0:00";
+      }
+
+      function startExperience(){
+        if(isStarted) return;
+        isStarted = true;
+        overlay.style.display = "none";
+        historyStack = [];
+        goToNode(getStartNodeId());
+      }
+
+      function restartNow(){
+        if(!story) return;
+        stopMainAudio();
+        stopAmbient();
+        historyStack = [];
+        goToNode(getStartNodeId());
+      }
+
+      function goBackOneStep(){
+        if(!isStarted || inputLocked) return;
+
+        const prev = historyStack.pop();
+        if(!prev){
+          shake(btnBack);
+          lockInputs(120);
+          refreshChoiceButtons();
+          return;
+        }
+
+        lockInputs(520);
+        stopMainAudio();
+        stopAmbient();
+
+        clearHistoryIfOnStart(prev);
+        goToNode(prev, { fromBack:true });
+      }
+
+      function handleDirection(dir, btnEl){
+        if(!isStarted || inputLocked) return;
+
+        const node = nodes.get(currentNodeId);
+        const choice = getChoice(node, dir);
+
+        if(!choice?.target){
+          shake(btnEl);
+          lockInputs(120);
+          return;
+        }
+        if(!canChooseNow(node)){
+          shake(btnEl);
+          lockInputs(120);
+          return;
+        }
+
+        lockInputs(520);
+        stopAmbient();
+
+        if(isInterruptible(node)) stopMainAudio();
+        goToNode(choice.target);
+      }
+
+      function togglePause(){
+        if(!isStarted || !player.src) return;
+
+        if(player.paused){
+          player.play().then(()=>{
+            btnPause.textContent = "||";
+            btnPause.setAttribute("aria-label", "Pause / Reprendre");
+            setStatus("");
+            refreshChoiceButtons();
+          }).catch(()=>{});
+        } else {
+          player.pause();
+          btnPause.textContent = "▶";
+          btnPause.setAttribute("aria-label", "Reprendre");
+          setStatus("pause");
+          refreshChoiceButtons();
+        }
+      }
+
+      // Overlay start
+      overlay.addEventListener("click", ()=>{ if(story) startExperience(); });
+
+      // PATCH accessibilité : démarrer via clavier/assistive tech
+      overlay.addEventListener("keydown", (e)=>{
+        if(e.key === "Enter" || e.key === " " || e.key === "Spacebar"){
+          e.preventDefault();
+          if(story) startExperience();
+        }
+      });
+
+      // Buttons
+      btnBack.addEventListener("click", ()=>goBackOneStep());
+      btnRestart.addEventListener("click", ()=>restartNow());
+      btnPause.addEventListener("click", ()=>togglePause());
+
+      btnUp.addEventListener("click", ()=>handleDirection("front", btnUp));
+      btnRight.addEventListener("click", ()=>handleDirection("right", btnRight));
+      btnDown.addEventListener("click", ()=>handleDirection("back", btnDown));
+      btnLeft.addEventListener("click", ()=>handleDirection("left", btnLeft));
+
+      // Progress interactions (scrub)
+      progress.addEventListener("pointerdown", ()=>{ isScrubbing = true; });
+      progress.addEventListener("pointerup", ()=>{ isScrubbing = false; });
+
+      progress.addEventListener("input", ()=>{
+        // Mise à jour temps affiché pendant scrub
+        const dur = (isFinite(player.duration) && player.duration > 0) ? player.duration : 0;
+        if(!dur) return;
+        const ratio = Number(progress.value) / 1000;
+        const newTime = Math.max(0, Math.min(dur, ratio * dur));
+        timeTxt.textContent = `${fmtTime(newTime)} / ${fmtTime(dur)}`;
+      });
+
+      progress.addEventListener("change", ()=>{
+        const dur = (isFinite(player.duration) && player.duration > 0) ? player.duration : 0;
+        if(!dur) return;
+        const ratio = Number(progress.value) / 1000;
+        const newTime = Math.max(0, Math.min(dur, ratio * dur));
+        player.currentTime = newTime;
+        isScrubbing = false;
+      });
+
+      // Keyboard
+      window.addEventListener("keydown",(e)=>{
+        if(!isStarted) return;
+        if(e.key==="ArrowUp") handleDirection("front", btnUp);
+        else if(e.key==="ArrowRight") handleDirection("right", btnRight);
+        else if(e.key==="ArrowDown") handleDirection("back", btnDown);
+        else if(e.key==="ArrowLeft") handleDirection("left", btnLeft);
+        else if(e.key===" " || e.key==="Spacebar"){ e.preventDefault(); togglePause(); }
+        else if(e.key==="Escape") goBackOneStep();
+        else if(e.key.toLowerCase()==="r") restartNow();
+      });
+
+      // Audio events for progress
+      player.addEventListener("loadedmetadata", updateProgressUI);
+      player.addEventListener("timeupdate", updateProgressUI);
+      player.addEventListener("durationchange", updateProgressUI);
+      player.addEventListener("seeked", updateProgressUI);
+      player.addEventListener("play", ()=>{ btnPause.textContent="||"; btnPause.setAttribute("aria-label","Pause / Reprendre"); });
+      player.addEventListener("pause", ()=>{
+        if(player.currentTime > 0 && player.currentTime < (player.duration || Infinity)){
+          btnPause.textContent="▶";
+          btnPause.setAttribute("aria-label","Reprendre");
+        }
+      });
+
+      // Main ended => launch ambient if any
+      player.addEventListener("ended", ()=>{
+        const node = nodes.get(currentNodeId);
+        if(!node) return;
+
+        if(isEndNode(node) && story?.meta?.ui?.endBehavior === "silent_return_to_start"){
+          setTimeout(()=>endToStartSilently(), 650);
+          return;
+        }
+
+        refreshChoiceButtons();
+        startAmbientForNode(node);
+      });
+
+      // Boot
+      (async function boot(){
+        try{
+          await loadStory();
+          hideBackButton();
+          updateProgressUI();
+
+          // PATCH accessibilité : initialise aria labels (avant start)
+          setBtnAria(btnUp, false, null, "Devant");
+          setBtnAria(btnRight, false, null, "Droite");
+          setBtnAria(btnDown, false, null, "Derrière");
+          setBtnAria(btnLeft, false, null, "Gauche");
+
+          // PATCH tooltip : initialise titles (avant start)
+          setBtnTitle(btnUp, false, null, "Devant");
+          setBtnTitle(btnRight, false, null, "Droite");
+          setBtnTitle(btnDown, false, null, "Derrière");
+          setBtnTitle(btnLeft, false, null, "Gauche");
+
+        } catch(e){
+          overlay.style.display = "flex";
+          overlay.querySelector(".title").textContent = "Erreur de chargement";
+          overlay.querySelector(".sub").textContent = String(e?.message || e);
+        }
+      })();
+    })();
+  </script>
+</body>
+</html>
